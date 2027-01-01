@@ -1,3 +1,40 @@
+var Store = {
+    _db: null,
+    open: function () {
+        if (this._db) return Promise.resolve(this._db);
+        return new Promise(function (resolve, reject) {
+            var request = indexedDB.open("pushpush", 1);
+            request.onupgradeneeded = function () {
+                request.result.createObjectStore("kv");
+            };
+            request.onsuccess = function () {
+                Store._db = request.result;
+                resolve(Store._db);
+            };
+            request.onerror = function () { reject(request.error); };
+        });
+    },
+    getItem: function (key) {
+        return this.open().then(function (db) {
+            return new Promise(function (resolve, reject) {
+                var request = db.transaction("kv", "readonly").objectStore("kv").get(key);
+                request.onsuccess = function () { resolve(request.result === undefined ? null : request.result); };
+                request.onerror = function () { reject(request.error); };
+            });
+        });
+    },
+    setItem: function (key, value) {
+        return this.open().then(function (db) {
+            return new Promise(function (resolve, reject) {
+                var tx = db.transaction("kv", "readwrite");
+                tx.objectStore("kv").put(value, key);
+                tx.oncomplete = function () { resolve(); };
+                tx.onerror = function () { reject(tx.error); };
+            });
+        });
+    }
+};
+
 var curLevel = 0;
 var curGame;
 var curSettingsTheme = "PushPush.dhtml";
@@ -17,11 +54,11 @@ var timerUpdateTime;
 function Init() {
 	var newMaxLevel, newTheme;
 
-	localforage.getItem("MaxLevel").then(function (value) {
+	Store.getItem("MaxLevel").then(function (value) {
         if (value !== null) curLevel = curSettingsMaxLevel = parseInt(value);
     });
 	
-	localforage.getItem("Theme").then(function (value) {
+	Store.getItem("Theme").then(function (value) {
         if (value !== null) {
             ChangeImgsSrc(divHelpDialog, curSettingsTheme, value);
             ChangeImgsSrc(divAboutDialog, curSettingsTheme, value);
@@ -29,8 +66,8 @@ function Init() {
         }
     });
 
-    styleSheetRuleBoardSize = document.styleSheets["styleDynamic"].rules[0];
-	localforage.getItem("Size").then(function (value) {
+    styleSheetRuleBoardSize = document.getElementById("styleDynamic").sheet.cssRules[0];
+	Store.getItem("Size").then(function (value) {
         if (value !== null) {
             styleSheetRuleBoardSize.style.width = (parseFloat(value) *10) +"px";
             styleSheetRuleBoardSize.style.height = (parseFloat(value) *10) +"px";
@@ -38,7 +75,7 @@ function Init() {
         }
     });
 	
-	localforage.getItem("Bests").then(function (value) {
+	Store.getItem("Bests").then(function (value) {
         if (value !== null) {
             curBests = value;
         } 
@@ -88,7 +125,7 @@ function GameWon() {
     ) {
 		spanCongratsExtraMsg.innerHTML = "<BR><I>You have set a new record!!</I><BR>";
 		curBests[curLevel] = Array(curGame.moveCount, curTime);
-		localforage.setItem("Bests", curBests);
+		Store.setItem("Bests", curBests);
 	} 
 	if (++curLevel >= LevelData.length) {
 		curLevel = 0;
@@ -96,7 +133,7 @@ function GameWon() {
 	}
 	if (curLevel > curSettingsMaxLevel) {
 		curSettingsMaxLevel = curLevel;
-		localforage.setItem("MaxLevel", curSettingsMaxLevel);
+		Store.setItem("MaxLevel", curSettingsMaxLevel);
 	}
 	setTimeout("dialogBoxShow(divCongratsDialog, menuResetBtn);", 500);
 }
@@ -118,7 +155,7 @@ function GetLevelsBack() {
         }
         curLevel = iNewLevel - 1;
         curSettingsMaxLevel = curLevel;
-        localforage.setItem("MaxLevel", curSettingsMaxLevel);
+        Store.setItem("MaxLevel", curSettingsMaxLevel);
         dialogBoxHide();
         menuResetBtn();
 		return;
@@ -215,11 +252,11 @@ function dialogOptionsApplyBtn() {
 		ChangeImgsSrc(divHelpDialog, curSettingsTheme, selOptionsTheme.value);
 		ChangeImgsSrc(divAboutDialog, curSettingsTheme, selOptionsTheme.value);
 		curSettingsTheme = selOptionsTheme.value;
-		localforage.setItem("Theme", curSettingsTheme);
+		Store.setItem("Theme", curSettingsTheme);
 	}
 	if (curSettingsSize != selOptionsSize.value) {
 		curSettingsSize = selOptionsSize.value;
-		localforage.setItem("Size", curSettingsSize);
+		Store.setItem("Size", curSettingsSize);
 		styleSheetRuleBoardSize.style.width = (parseFloat(curSettingsSize) *10) +"px";
 		styleSheetRuleBoardSize.style.height = (parseFloat(curSettingsSize) *10) +"px";
 	}
@@ -253,7 +290,7 @@ function menuHelpBtn() {
 }
 
 function menuAboutBtn() {
-	//alert("©2002 by Samuel M. Benedict");
+	//alert("ï¿½2002 by Samuel M. Benedict");
 	dialogBoxShow(divAboutDialog);
 }
 
