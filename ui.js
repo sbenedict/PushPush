@@ -29,7 +29,7 @@ function Init() {
         }
     });
 
-    styleSheetRuleBoardSize = document.styleSheets["styleDynamic"].rules[0];
+    styleSheetRuleBoardSize = document.getElementById("styleDynamic").sheet.cssRules[0];
 	localforage.getItem("Size").then(function (value) {
         if (value !== null) {
             styleSheetRuleBoardSize.style.width = (parseFloat(value) *10) +"px";
@@ -253,7 +253,7 @@ function menuHelpBtn() {
 }
 
 function menuAboutBtn() {
-	//alert("©2002 by Samuel M. Benedict");
+	//alert("Â©2002 by Samuel M. Benedict");
 	dialogBoxShow(divAboutDialog);
 }
 
